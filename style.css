@@ -1076,6 +1076,8 @@ a:hover {
 /* --- Alatunniste --- */
 .site-footer {
   background: var(--bg-dark);
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
 }
 
 /* --- Sisääntuloanimaatio --- */
