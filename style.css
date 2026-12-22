@@ -1,6 +1,6 @@
 /* ============================================
    GRAVITY CALENDAR — CSS
-   Suomen Gravity MTB Tapahtumat 2026
+   Suomen gravity-tapahtumat kausittain
 
    Projekti 3: Käytetään Bootstrap 5 -UI-kirjastoa
    sekä omia tyylejä sovelluksen teemalle.
@@ -14,13 +14,15 @@
   --bg-card-hover: #1c211e;
   --bg-overlay: rgba(13, 15, 14, 0.92);
   --text-primary: #e8ede9;
-  --text-secondary: #8a9a8e;
-  --text-muted: #566159;
+  --text-secondary: #a3b2a7;
+  --text-muted: #84928a;
   --accent-lime: #7ec850;
-  --accent-orange: #c8693a;
+  --accent-orange: #e08350;
   --accent-red: #c94050;
-  --accent-blue: #4d8fa8;
-  --accent-purple: #9b6fc0;
+  --accent-blue: #64abc6;
+  --accent-purple: #b58ad8;
+  --accent-teal: #64c8b4;
+  --link-hover: #d4ff8a;
   --border-subtle: #252b28;
   --shadow-color: rgba(0, 0, 0, 0.5);
   --noise-1: rgba(180, 247, 74, 0.04);
@@ -42,12 +44,14 @@
   --bg-overlay: rgba(245, 247, 244, 0.92);
   --text-primary: #182019;
   --text-secondary: #4c584f;
-  --text-muted: #7c887e;
-  --accent-lime: #4f9c2c;
-  --accent-orange: #b85a2e;
+  --text-muted: #5f6b62;
+  --accent-lime: #37761b;
+  --accent-orange: #a04a20;
   --accent-red: #b3303f;
   --accent-blue: #2f6f89;
   --accent-purple: #7c4fa3;
+  --accent-teal: #1f7565;
+  --link-hover: #24540f;
   --border-subtle: #dde3da;
   --shadow-color: rgba(24, 32, 25, 0.12);
   --noise-1: rgba(79, 156, 44, 0.05);
@@ -76,12 +80,133 @@ body {
 }
 
 /* --- Header --- */
-.site-header {
-  background-color: var(--bg-dark);
+.site-header { border-bottom: 1px solid var(--border-subtle); }
+.header-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
-.site-header a {
+.logo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: auto;
   color: var(--text-primary);
 }
+.logo-link:hover { color: var(--text-primary); }
+.season-nav {
+  display: flex;
+  gap: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.season-nav a {
+  padding: 0.5rem 0.65rem;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+}
+.season-nav a:hover { color: var(--text-primary); }
+.season-nav a[aria-current] {
+  color: var(--text-primary);
+  font-weight: 700;
+  border-bottom-color: var(--accent-lime);
+}
+
+/* --- Kauden otsikko --- */
+.season-hero {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2.25rem 1.5rem 1.25rem;
+}
+.season-hero h1 {
+  font-size: clamp(2.1rem, 5.5vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  max-width: 11em;
+}
+.season-hero-archive p { color: var(--text-secondary); margin: 0.6rem 0 0; }
+.season-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem 3rem;
+  flex-wrap: wrap;
+}
+.season-side { display: flex; flex-direction: column; gap: 0.9rem; align-items: flex-start; }
+.next-event { display: flex; flex-direction: column; min-height: 6rem; margin: 0; line-height: 1.4; color: var(--text-secondary); }
+.next-event strong { font-size: 1.2rem; color: var(--text-primary); }
+.next-label { font-size: 0.85rem; }
+.next-days { color: var(--accent-lime); font-weight: 600; }
+.btn-season-ics {
+  font: 600 0.9rem var(--font-body);
+  min-height: 44px;
+  padding: 0.55rem 1.1rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent-lime);
+  color: var(--bg-dark);
+}
+.btn-season-ics:hover { filter: brightness(1.08); }
+
+/* --- Kauden rata: kisat laskevat mäkeä alas aikajärjestyksessä --- */
+.course-scroll { overflow-x: auto; margin-top: 0.5rem; scrollbar-width: thin; }
+.course {
+  position: relative;
+  height: 270px;
+  min-width: calc(var(--slots, 8) * 104px);
+}
+.course-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+.course-ground { fill: var(--accent-lime); opacity: 0.09; }
+.course-track { fill: none; stroke: var(--text-muted); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.course-stop {
+  --c: var(--accent-lime);
+  position: absolute;
+  transform: translate(-10px, calc(-100% + 10px));
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem 0.3rem 32px 0;
+  line-height: 1.25;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.course-stop.series-enduro { --c: var(--accent-orange); }
+.course-stop.series-rally { --c: var(--accent-blue); }
+.course-stop.series-muu { --c: var(--accent-teal); }
+.course-stop::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  bottom: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+  border: 3px solid var(--bg-dark);
+  transition: transform 0.15s;
+}
+.course-stop:hover { color: var(--c); }
+.course-stop:hover::after { transform: scale(1.25); }
+.course-stop.is-sm::after { box-shadow: 0 0 0 3px var(--c); }
+.course-stop.is-past { opacity: 0.55; }
+.stop-date { font-family: var(--font-mono); font-size: 0.75rem; color: var(--c); }
+.stop-name { font-weight: 600; font-size: 0.95rem; }
+.course-legend { display: flex; gap: 1.25rem; margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
+.key::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent-lime);
+}
+.key-enduro::before { background: var(--accent-orange); }
+.key-sm::before { width: 8px; height: 8px; border: 0; box-shadow: 0 0 0 2px var(--bg-dark), 0 0 0 4px var(--accent-lime); margin-left: 4px; margin-right: 0.65rem; }
 
 /* --- Bootstrap-ylikirjoitukset (dark-teemaan sopiviksi) --- */
 .form-control,
@@ -121,36 +246,22 @@ a {
   transition: color 0.2s;
 }
 a:hover {
-  color: #d4ff8a;
+  color: var(--link-hover);
 }
 
 /* --- Logo ja navigointi --- */
 .logo-icon {
-  font-size: 1.8rem;
+  font-size: 1.3rem;
   color: var(--accent-lime);
-  display: inline-block;
-  animation: pulse-glow 3s ease-in-out infinite;
 }
 .logo-text {
-  font-size: 2rem;
+  font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   text-transform: uppercase;
 }
 .text-accent {
   color: var(--accent-lime);
-}
-.tagline {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  font-weight: 300;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-@keyframes pulse-glow {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
 }
 
 /* --- Segmenttipainikkeet (Kisat/Tapahtumat/Kaikki) --- */
@@ -212,7 +323,7 @@ a:hover {
   -webkit-backdrop-filter: blur(12px);
 }
 .filters-inner {
-  max-width: 1200px;
+  max-width: 1052px;
   margin: 0 auto;
   display: flex;
   gap: 0.5rem;
@@ -231,7 +342,8 @@ a:hover {
   min-width: auto;
   align-items: flex-start;
 }
-.filter-group label {
+.filter-group label,
+.filter-label {
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -341,6 +453,11 @@ a:hover {
   display: block;
 }
 .multi-select-option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-body);
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -525,7 +642,7 @@ a:hover {
 }
 .card-series.series-muu {
   background: rgba(100, 200, 180, 0.15) !important;
-  color: #64c8b4 !important;
+  color: var(--accent-teal) !important;
 }
 
 /* --- Kortin sisältö --- */
@@ -591,14 +708,16 @@ a:hover {
   color: var(--accent-lime);
   background: rgba(180, 247, 74, 0.05);
 }
-/* Ilmoittaudu — korostettu lime-reunus (pää-CTA) */
+/* Ilmoittaudu: kortin päätoiminto, täytetty painike */
 .card-actions .btn-outline-success {
-  border-color: var(--accent-lime) !important;
-  color: var(--text-secondary) !important;
+  background: var(--accent-lime);
+  border-color: var(--accent-lime);
+  color: var(--bg-dark);
 }
 .card-actions .btn-outline-success:hover {
-  color: var(--accent-lime) !important;
-  background: rgba(180, 247, 74, 0.08) !important;
+  background: var(--accent-lime);
+  color: var(--bg-dark);
+  filter: brightness(1.08);
 }
 /* Tulokset — oranssi korostus + hover */
 .card-actions .btn-outline-warning {
@@ -618,7 +737,7 @@ a:hover {
   cursor: default;
 }
 /* Ikoninapit (kartta) — kiinteä leveys */
-.card-actions .btn[title="Näytä kartalla"] {
+.card-actions .btn-icon {
   flex: 0 0 auto;
 }
 
@@ -695,7 +814,7 @@ a:hover {
   border-radius: var(--radius-sm);
   padding: 0.7rem 1rem;
   display: grid;
-  grid-template-columns: 150px 130px minmax(0, 1fr) 200px;
+  grid-template-columns: 150px 130px minmax(0, 1fr) 230px;
   align-items: center;
   gap: 0.85rem;
   transition: background 0.2s, border-color 0.2s;
@@ -775,7 +894,7 @@ a:hover {
 /* Rivin toimintopainikkeet */
 .row-actions {
   display: grid;
-  grid-template-columns: 1fr 2rem 2rem;
+  grid-template-columns: 1fr 2rem 2rem 2rem;
   gap: 0.35rem;
   align-items: center;
 }
@@ -927,10 +1046,6 @@ a:hover {
 
 /* --- Teemanvalitsin (vaalea/tumma) --- */
 .theme-toggle {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 600;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -942,19 +1057,9 @@ a:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 14px var(--shadow-color);
-  transition: transform 0.2s, background 0.2s;
+  transition: background 0.2s;
 }
-.theme-toggle:hover {
-  background: var(--bg-card-hover);
-  transform: scale(1.06);
-}
-@media (min-width: 768px) {
-  .theme-toggle {
-    top: 1.25rem;
-    right: 1.5rem;
-  }
-}
+.theme-toggle:hover { background: var(--bg-card-hover); }
 
 /* --- Bootstrap Toast -ylikirjoitukset --- */
 .toast {
@@ -971,6 +1076,8 @@ a:hover {
 /* --- Alatunniste --- */
 .site-footer {
   background: var(--bg-dark);
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
 }
 
 /* --- Sisääntuloanimaatio --- */
@@ -984,9 +1091,6 @@ a:hover {
 
 /* --- Responsiivisuus (mobiili alle 600px) --- */
 @media (max-width: 600px) {
-  .site-header { padding: 1rem 3.25rem 0.5rem !important; }
-  .logo-text { font-size: 1.5rem; }
-  .theme-toggle { width: 36px; height: 36px; top: 0.75rem; right: 0.75rem; font-size: 0.95rem; }
   .filters-section { padding: 0.5rem 1rem; }
 
   /* Mobiili-segmentti */
@@ -1073,4 +1177,89 @@ a:hover {
     font-size: 0.6rem;
     padding: 0.3rem 0.4rem;
   }
+}
+
+/* --- Kortin lisätiedot --- */
+.tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+}
+.event-card { align-items: flex-start; }
+.event-card .card-actions, .event-card .card-weather-mini { width: 100%; }
+.card-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.6rem; }
+.card-tags .card-series { margin-bottom: 0; }
+.event-row .row-series { justify-self: start; margin-bottom: 0; }
+.event-card .card-name { font-size: 1.3rem; }
+.event-card .card-date { font-size: 0.95rem; margin-bottom: 0.35rem; }
+.event-card .card-countdown, .event-card .card-organizer { font-size: 0.85rem; }
+.btn-season-ics i { margin-right: 0.35rem; }
+.row-info .tag { align-self: flex-start; }
+.tag-planned { border: 1px dashed var(--accent-orange); color: var(--accent-orange); }
+.card-note { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem; }
+.card-actions .btn-icon { min-width: 2.75rem; }
+.card-actions .btn { min-height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; }
+.event-card, .event-row { scroll-margin: 120px; outline: none; }
+.event-card.highlight, .event-row.highlight { border-color: var(--accent-lime); box-shadow: 0 0 0 3px rgba(126, 200, 80, 0.35); }
+/* Listarivi: avoin ilmoittautuminen erottuu täytettynä, Lisätiedot on neutraali */
+.event-row .row-btn-register.row-btn-info { border-color: var(--border-subtle) !important; color: var(--text-secondary) !important; }
+.event-row .row-btn-register.row-btn-info:hover { border-color: var(--accent-lime) !important; color: var(--accent-lime) !important; }
+.event-row .row-btn-signup,
+.event-row .row-btn-signup:hover { background: var(--accent-lime) !important; color: var(--bg-dark) !important; }
+.event-row .row-btn-signup:hover { filter: brightness(1.08); }
+.event-row .row-name { white-space: normal; }
+
+/* Kapeassa kortissa Ilmoittaudu omalle rivilleen, muut napit sen alle */
+.event-card { container-type: inline-size; }
+@container (max-width: 450px) {
+  .card-actions .btn-outline-success { flex: 1 0 100%; font-size: 0.85rem; }
+}
+.results-count { color: var(--text-secondary); font-size: 0.875rem; }
+.text-muted { color: var(--text-secondary) !important; }
+
+/* Suodatin, jolla ei ole mitään rajattavaa, jää pois */
+.filter-group.is-unused,
+.no-segments .filter-group.filter-group-segment,
+.no-segments .content-segment-mobile { display: none !important; }
+
+/* --- Kalenterin täydentyminen --- */
+.season-note {
+  /* Reunat samassa linjassa korttien kanssa, teksti korttien tekstin tasalla */
+  width: calc(100% - 3rem);
+  max-width: calc(1100px - 3rem);
+  margin: 0 auto 2.5rem;
+  padding: 1.25rem 1.5rem 0;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+}
+.season-note p { margin: 0; max-width: 75ch; color: var(--text-secondary); }
+.season-note strong { color: var(--text-primary); }
+
+/* --- Näppäimistökäyttö ja vähennetty liike --- */
+:focus-visible { outline: 2px solid var(--accent-lime) !important; outline-offset: 2px; }
+
+/* Kuluvalla kaudella on vähän kisoja: kaksi leveää korttia rinnakkain */
+@media (min-width: 760px) {
+  html:not([data-archive]) .events-grid:not(.list-view) { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .header-inner { padding: 0.6rem 1rem; gap: 0.5rem; }
+  .logo-text { font-size: 1.2rem; }
+  .season-hero { padding: 1.5rem 1rem 0.75rem; }
+  .course { height: 240px; }
+  .course-scroll { margin-right: -1rem; }
+  .events-grid, .map-container { padding: 0 1rem; }
+  .season-note { width: calc(100% - 2rem); margin-bottom: 2rem; }
+  .card-actions .btn { font-size: 0.72rem; min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  [data-aos] { opacity: 1 !important; transform: none !important; }
 }

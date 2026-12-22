@@ -1,9 +1,15 @@
 <!DOCTYPE html>
-<html lang="fi" data-bs-theme="dark">
+<html lang="fi" data-bs-theme="dark" data-season="2027">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gravity Calendar — Suomen Gravity MTB Tapahtumat 2026</title>
+  <title>Gravity-kisat 2027 | Gravity Calendar</title>
+  <meta name="description" content="Suomen alamäki- ja endurokisat 2027 yhdessä kalenterissa: Suomi DH Cup, SM-kilpailut ja Finnish Enduro Cup. Päivät, paikat, kartta ja sää.">
+  <meta property="og:title" content="Gravity-kisat 2027 | Gravity Calendar">
+  <meta property="og:description" content="Suomen alamäki- ja endurokisat 2027 yhdessä kalenterissa.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gravitycalendar.netlify.app/">
+  <link rel="canonical" href="https://gravitycalendar.netlify.app/">
   <!-- Asetetaan tallennettu/järjestelmän teema heti, ettei sivu välky väärällä teemalla -->
   <script>
     (function() {
@@ -27,23 +33,42 @@
   <!-- AOS (Animate On Scroll) -kirjasto -->
   <link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
   <!-- Oma tyylitiedosto -->
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
-  <!-- ===== TEEMANVALITSIN (aina näkyvissä, kaikilla laitteilla) ===== -->
-  <button class="theme-toggle" id="theme-toggle" type="button" title="Vaalea teema" aria-label="Vaihda vaaleaan teemaan">
-    <i class="bi bi-sun-fill" id="theme-toggle-icon"></i>
-  </button>
-
-  <!-- ===== HEADER ===== -->
-  <header class="site-header text-center border-bottom border-secondary py-4 px-3">
-    <a href="/" class="d-inline-flex align-items-center gap-2 text-decoration-none mb-1" id="logo-link">
-      <span class="logo-icon">▼</span>
-      <span class="logo-text">Gravity<span class="text-accent">Cal</span></span>
-    </a>
-    <p class="tagline mb-0">Suomen Gravity MTB Tapahtumat 2026</p>
+  <!-- ===== HEADER: logo, kausivalinta ja teemanvalitsin ===== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="logo-link" id="logo-link">
+        <span class="logo-icon" aria-hidden="true">▼</span>
+        <span class="logo-text">Gravity<span class="text-accent">Cal</span></span>
+      </a>
+      <nav class="season-nav" aria-label="Kausi">
+        <a href="/" aria-current="page">2027</a>
+        <a href="/2026/">2026</a>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="Vaalea teema" aria-label="Vaihda vaaleaan teemaan">
+        <i class="bi bi-sun-fill" id="theme-toggle-icon"></i>
+      </button>
+    </div>
   </header>
+
+  <!-- ===== KAUSI: otsikko, seuraava kisa ja kauden rata ===== -->
+  <section class="season-hero">
+    <div class="season-intro">
+      <h1>Suomen <span class="text-nowrap">gravity-kisat</span> 2027</h1>
+      <div class="season-side">
+        <p class="next-event" id="next-event" aria-live="polite"></p>
+        <button class="btn-season-ics" id="btn-season-ics" type="button"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Lataa kisat kalenteriin</button>
+      </div>
+    </div>
+    <!-- Kauden kisat alamäkiratana, sisältö luodaan app.js:ssä -->
+    <div class="course-scroll" id="course-scroll" tabindex="0" role="region" aria-label="Kauden kisat aikajärjestyksessä">
+      <div class="course" id="course"></div>
+    </div>
+    <p class="course-legend"><span class="key key-dh">Downhill</span><span class="key key-enduro">Enduro</span><span class="key key-sm">SM-kilpailu</span></p>
+  </section>
 
   <!-- ===== MOBIILI SEGMENTOINTI (scrollaa pois näkyvistä) ===== -->
   <div class="content-segment content-segment-mobile d-none d-md-none" id="content-segment-mobile">
@@ -55,7 +80,7 @@
   <!-- ===== SUODATTIMET (sticky) ===== -->
   <section class="filters-section" id="filters-section">
     <!-- Mobiili-toggle — avaa/sulkee suodatinpalkin -->
-    <button class="filter-toggle d-md-none" id="filter-toggle">
+    <button class="filter-toggle d-md-none" id="filter-toggle" type="button" aria-expanded="false">
       <span>Suodattimet <span class="filter-badge d-none" id="filter-badge"></span></span>
       <span class="filter-toggle-icon" id="filter-toggle-icon"><i class="bi bi-chevron-down"></i></span>
     </button>
@@ -63,7 +88,7 @@
 
       <!-- Näyttötila (desktop) -->
       <div class="filter-group filter-group-segment d-none d-md-flex">
-        <label>Näytä</label>
+        <span class="filter-label">Näytä</span>
         <div class="content-segment content-segment-desktop" id="content-segment-desktop">
           <button class="segment-btn" data-segment="races">Kisat</button>
           <button class="segment-btn" data-segment="events">Tapahtumat</button>
@@ -73,58 +98,37 @@
 
       <!-- Sarja-suodatin -->
       <div class="filter-group filter-group-series">
-        <label>Sarja</label>
+        <span class="filter-label">Sarja</span>
         <div class="multi-select" id="filter-series">
-          <button class="multi-select-trigger" type="button">Kaikki sarjat</button>
-          <div class="multi-select-menu">
-            <div class="multi-select-option" data-value="Suomi DH Cup" data-short="DH Cup">Suomi DH Cup</div>
-            <div class="multi-select-option" data-value="Finnish Enduro Cup" data-short="FEC">Finnish Enduro Cup</div>
-            <div class="multi-select-option" data-value="MTB Rally" data-short="MTB Rally">MTB Rally</div>
-            <div class="multi-select-option" data-value="Muu" data-short="Muu">Muu</div>
-          </div>
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki sarjat</button>
+          <div class="multi-select-menu"></div>
         </div>
       </div>
 
       <!-- Laji-suodatin -->
       <div class="filter-group filter-group-discipline">
-        <label>Laji</label>
+        <span class="filter-label">Laji</span>
         <div class="multi-select" id="filter-discipline">
-          <button class="multi-select-trigger" type="button">Kaikki lajit</button>
-          <div class="multi-select-menu">
-            <div class="multi-select-option" data-value="Downhill" data-short="Downhill">Downhill</div>
-            <div class="multi-select-option" data-value="Enduro" data-short="Enduro">Enduro</div>
-            <div class="multi-select-option" data-value="Other" data-short="Muu">Muu</div>
-          </div>
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki lajit</button>
+          <div class="multi-select-menu"></div>
         </div>
       </div>
 
       <!-- Kuukausi-suodatin -->
-      <div class="filter-group">
-        <label>Kuukausi</label>
+      <div class="filter-group filter-group-month">
+        <span class="filter-label">Kuukausi</span>
         <div class="multi-select" id="filter-month">
-          <button class="multi-select-trigger" type="button">Kaikki kuukaudet</button>
-          <div class="multi-select-menu">
-            <div class="multi-select-option" data-value="4" data-short="Huhti">Huhtikuu</div>
-            <div class="multi-select-option" data-value="5" data-short="Touko">Toukokuu</div>
-            <div class="multi-select-option" data-value="6" data-short="Kesä">Kesäkuu</div>
-            <div class="multi-select-option" data-value="7" data-short="Heinä">Heinäkuu</div>
-            <div class="multi-select-option" data-value="8" data-short="Elo">Elokuu</div>
-            <div class="multi-select-option" data-value="9" data-short="Syys">Syyskuu</div>
-            <div class="multi-select-option" data-value="10" data-short="Loka">Lokakuu</div>
-          </div>
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki kuukaudet</button>
+          <div class="multi-select-menu"></div>
         </div>
       </div>
 
       <!-- Tila-suodatin -->
-      <div class="filter-group">
-        <label>Tila</label>
+      <div class="filter-group filter-group-status">
+        <span class="filter-label">Tila</span>
         <div class="multi-select" id="filter-status">
-          <button class="multi-select-trigger" type="button">Kaikki</button>
-          <div class="multi-select-menu">
-            <div class="multi-select-option" data-value="upcoming" data-short="Tulevat">Tulevat</div>
-            <div class="multi-select-option" data-value="past" data-short="Menneet">Menneet</div>
-            <div class="multi-select-option" data-value="cancelled" data-short="Perutut">Perutut</div>
-          </div>
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki</button>
+          <div class="multi-select-menu"></div>
         </div>
       </div>
 
@@ -132,7 +136,7 @@
       <div class="filter-tail">
         <div class="filter-group filter-search">
           <label for="filter-search">Haku</label>
-          <input type="text" id="filter-search" placeholder="Paikka, nimi...">
+          <input type="text" id="filter-search" placeholder="Paikka tai nimi">
         </div>
         <button class="btn-reset-filters d-none" id="btn-reset-filters">Tyhjennä</button>
       </div>
@@ -142,18 +146,18 @@
 
   <!-- ===== TULOSTIEDOT JA NÄKYMÄTOGGLE ===== -->
   <section class="results-info container-fluid">
-    <div class="d-flex align-items-center justify-content-between py-2" style="max-width:1100px;margin:0 auto;">
-      <p id="results-count" class="mb-0 text-muted small"></p>
+    <div class="d-flex align-items-center justify-content-between py-2" style="max-width:1052px;margin:0 auto;">
+      <p id="results-count" class="mb-0 results-count" aria-live="polite"></p>
       <div class="d-flex align-items-center gap-2">
-        <select id="filter-sort" class="form-select form-select-sm sort-select" title="Järjestys">
+        <select id="filter-sort" class="form-select form-select-sm sort-select" aria-label="Järjestys">
           <option value="date-asc">Päivämäärä ↑</option>
           <option value="date-desc">Päivämäärä ↓</option>
           <option value="series">Sarja</option>
         </select>
         <div class="btn-group btn-group-sm" role="group">
-          <button class="btn btn-outline-secondary active" id="view-cards" title="Korttinäkymä"><i class="bi bi-grid-3x2-gap"></i></button>
-          <button class="btn btn-outline-secondary" id="view-list" title="Listanäkymä"><i class="bi bi-list"></i></button>
-          <button class="btn btn-outline-secondary" id="view-map" title="Karttanäkymä"><i class="bi bi-globe-europe-africa"></i></button>
+          <button class="btn btn-outline-secondary active" id="view-cards" title="Korttinäkymä" aria-label="Korttinäkymä"><i class="bi bi-grid-3x2-gap"></i></button>
+          <button class="btn btn-outline-secondary" id="view-list" title="Listanäkymä" aria-label="Listanäkymä"><i class="bi bi-list"></i></button>
+          <button class="btn btn-outline-secondary" id="view-map" title="Karttanäkymä" aria-label="Karttanäkymä"><i class="bi bi-globe-europe-africa"></i></button>
         </div>
       </div>
     </div>
@@ -169,6 +173,11 @@
     <!-- Kortit lisätään jQueryllä -->
   </main>
 
+  <!-- ===== KAUDEN TÄYDENTYMINEN ===== -->
+  <aside class="season-note">
+    <p><strong>Kalenteri mahdollisesti täydentyy vielä.</strong> Lisäämme uudet kisat ja ilmoittautumislinkit sitä mukaa kuin ne varmistuvat.</p>
+  </aside>
+
   <!-- ===== LATAUSANIMAATIO ===== -->
   <div class="text-center py-5" id="loading">
     <div class="spinner-border text-success mb-3" role="status">
@@ -179,7 +188,6 @@
 
   <!-- ===== TYHJÄ TILA ===== -->
   <div class="empty-state text-center py-5 d-none" id="empty-state">
-    <p class="display-4">🏔️</p>
     <p class="text-muted">Ei tapahtumia valituilla suodattimilla.</p>
     <p><a href="#" id="empty-reset-link">Tyhjennä suodattimet</a></p>
   </div>
@@ -187,7 +195,7 @@
   <!-- ===== SÄÄMODAALI (Bootstrap Modal) ===== -->
   <div class="modal fade" id="weather-modal" tabindex="-1" aria-labelledby="weatherModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content bg-dark border-secondary">
+      <div class="modal-content">
         <div class="modal-header border-secondary">
           <h5 class="modal-title" id="weatherModalLabel">Sääennuste</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
@@ -202,16 +210,35 @@
     </div>
   </div>
 
+  <!-- ===== KALENTERIMODAALI ===== -->
+  <div class="modal fade" id="calendar-modal" tabindex="-1" aria-labelledby="calendarModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title" id="calendarModalLabel">Lisää kalenteriin</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-3" id="calendar-event"></p>
+          <div class="d-grid gap-2">
+            <a class="btn btn-success" id="calendar-google" target="_blank" rel="noopener">Google-kalenteri</a>
+            <button class="btn btn-outline-secondary" id="calendar-ics" type="button">Apple, Outlook tai muu (.ics)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== EHDOTA TAPAHTUMAA -MODAALI (Bootstrap Modal) ===== -->
   <div class="modal fade" id="suggest-modal" tabindex="-1" aria-labelledby="suggestModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content bg-dark border-secondary">
+      <div class="modal-content">
         <div class="modal-header border-secondary">
           <h5 class="modal-title" id="suggestModalLabel">Ehdota tapahtumaa</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
         </div>
         <div class="modal-body">
-          <p class="form-desc text-muted small">Täytä tiedot niin lisäämme tapahtuman kalenteriin tarkistuksen jälkeen.</p>
+          <p class="form-desc text-muted small">Täytä tiedot, niin lisäämme tapahtuman kalenteriin tarkistuksen jälkeen.</p>
           <form name="event-suggestion" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="suggest-form">
             <input type="hidden" name="form-name" value="event-suggestion">
             <p class="d-none"><label>Älä täytä: <input name="bot-field"></label></p>
@@ -290,13 +317,13 @@
   <!-- ===== PALAUTEMODAALI (Bootstrap Modal) ===== -->
   <div class="modal fade" id="feedback-modal" tabindex="-1" aria-labelledby="feedbackModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content bg-dark border-secondary">
+      <div class="modal-content">
         <div class="modal-header border-secondary">
           <h5 class="modal-title" id="feedbackModalLabel">Palaute</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
         </div>
         <div class="modal-body">
-          <p class="text-muted small">Bugi, idea tai muu palaute — kaikki on tervetullutta.</p>
+          <p class="text-muted small">Bugi, idea tai muu palaute: kaikki on tervetullutta.</p>
           <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="feedback-form">
             <input type="hidden" name="form-name" value="feedback">
             <p class="d-none"><label>Älä täytä: <input name="bot-field"></label></p>
@@ -329,7 +356,7 @@
   </div>
 
   <!-- ===== TAKAISIN YLÖS -NAPPI ===== -->
-  <button class="btn-back-to-top d-none" id="btn-back-to-top" title="Takaisin ylös">
+  <button class="btn-back-to-top d-none" id="btn-back-to-top" title="Takaisin ylös" aria-label="Takaisin ylös">
     <i class="bi bi-chevron-up"></i>
   </button>
 
@@ -346,12 +373,12 @@
   <!-- ===== ALATUNNISTE ===== -->
   <footer class="site-footer text-center py-4 border-top border-secondary">
     <div class="d-flex gap-2 justify-content-center mb-3">
-      <button class="btn btn-outline-success btn-sm" id="btn-suggest-event"><i class="bi bi-plus-lg"></i> Ehdota tapahtumaa</button>
+      <button class="btn btn-outline-success btn-sm" type="button" data-open-suggest><i class="bi bi-plus-lg"></i> Ehdota tapahtumaa</button>
       <button class="btn btn-outline-secondary btn-sm" id="btn-feedback"><i class="bi bi-chat-dots"></i> Palaute</button>
     </div>
-    <p class="text-muted small mb-1">Gravity Calendar 2026 — Tekijä: Karla · <a href="https://www.linkedin.com/in/tengska/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://www.instagram.com/tengska/" target="_blank" rel="noopener">Instagram</a></p>
+    <p class="text-muted small mb-1">Gravity Calendar 2027 · Tekijä: Karla · <a href="https://www.linkedin.com/in/tengska/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://www.instagram.com/tengska/" target="_blank" rel="noopener">Instagram</a></p>
     <p class="text-muted" style="font-size:0.7rem">Säädata: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Kartta: <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a></p>
-    <p class="text-muted" style="font-size:0.7rem">Tapahtumatiedot päivitetty 10.7.2026. Tarkista ajantasaiset tiedot järjestäjien sivuilta.</p>
+    <p class="text-muted" style="font-size:0.7rem">Tapahtumatiedot päivitetty 22.12.2026. Tarkista ajantasaiset tiedot järjestäjien sivuilta.</p>
   </footer>
 
   <!-- jQuery (ulkoinen kirjasto — korvaa perinteisen JavaScriptin) -->
@@ -363,6 +390,6 @@
   <!-- AOS (Animate On Scroll) -kirjasto -->
   <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
   <!-- Oma sovellus (jQuery-pohjainen) -->
-  <script src="app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>
