@@ -1225,9 +1225,11 @@ a:hover {
 
 /* --- Kalenterin täydentyminen --- */
 .season-note {
+  /* Reunat samassa linjassa korttien kanssa, teksti korttien tekstin tasalla */
+  width: calc(100% - 3rem);
   max-width: calc(1100px - 3rem);
   margin: 0 auto 2.5rem;
-  padding-top: 1.25rem;
+  padding: 1.25rem 1.5rem 0;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
@@ -1252,7 +1254,7 @@ a:hover {
   .course { height: 240px; }
   .course-scroll { margin-right: -1rem; }
   .events-grid, .map-container { padding: 0 1rem; }
-  .season-note { margin: 0 1rem 2rem; }
+  .season-note { width: calc(100% - 2rem); margin-bottom: 2rem; }
   .card-actions .btn { font-size: 0.72rem; min-height: 2.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
