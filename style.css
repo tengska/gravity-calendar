@@ -708,14 +708,16 @@ a:hover {
   color: var(--accent-lime);
   background: rgba(180, 247, 74, 0.05);
 }
-/* Ilmoittaudu — korostettu lime-reunus (pää-CTA) */
+/* Ilmoittaudu: kortin päätoiminto, täytetty painike */
 .card-actions .btn-outline-success {
-  border-color: var(--accent-lime) !important;
-  color: var(--text-secondary) !important;
+  background: var(--accent-lime);
+  border-color: var(--accent-lime);
+  color: var(--bg-dark);
 }
 .card-actions .btn-outline-success:hover {
-  color: var(--accent-lime) !important;
-  background: rgba(180, 247, 74, 0.08) !important;
+  background: var(--accent-lime);
+  color: var(--bg-dark);
+  filter: brightness(1.08);
 }
 /* Tulokset — oranssi korostus + hover */
 .card-actions .btn-outline-warning {
@@ -1240,6 +1242,8 @@ a:hover {
   .events-grid, .map-container { padding: 0 1rem; }
   .season-note { margin: 0 1rem 2rem; }
   .card-actions .btn { font-size: 0.72rem; min-height: 2.75rem; }
+  /* Ilmoittaudu omalle rivilleen, muut napit sen alle */
+  .card-actions .btn-outline-success { flex: 1 0 100%; font-size: 0.85rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
