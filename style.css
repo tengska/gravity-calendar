@@ -1202,7 +1202,19 @@ a:hover {
 .card-actions .btn { min-height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; }
 .event-card, .event-row { scroll-margin: 120px; outline: none; }
 .event-card.highlight, .event-row.highlight { border-color: var(--accent-lime); box-shadow: 0 0 0 3px rgba(126, 200, 80, 0.35); }
-.row-btn-info { border-color: var(--border-subtle) !important; color: var(--text-secondary) !important; }
+/* Listarivi: avoin ilmoittautuminen erottuu täytettynä, Lisätiedot on neutraali */
+.event-row .row-btn-register.row-btn-info { border-color: var(--border-subtle) !important; color: var(--text-secondary) !important; }
+.event-row .row-btn-register.row-btn-info:hover { border-color: var(--accent-lime) !important; color: var(--accent-lime) !important; }
+.event-row .row-btn-signup,
+.event-row .row-btn-signup:hover { background: var(--accent-lime) !important; color: var(--bg-dark) !important; }
+.event-row .row-btn-signup:hover { filter: brightness(1.08); }
+.event-row .row-name { white-space: normal; }
+
+/* Kapeassa kortissa Ilmoittaudu omalle rivilleen, muut napit sen alle */
+.event-card { container-type: inline-size; }
+@container (max-width: 450px) {
+  .card-actions .btn-outline-success { flex: 1 0 100%; font-size: 0.85rem; }
+}
 .results-count { color: var(--text-secondary); font-size: 0.875rem; }
 .text-muted { color: var(--text-secondary) !important; }
 
@@ -1242,8 +1254,6 @@ a:hover {
   .events-grid, .map-container { padding: 0 1rem; }
   .season-note { margin: 0 1rem 2rem; }
   .card-actions .btn { font-size: 0.72rem; min-height: 2.75rem; }
-  /* Ilmoittaudu omalle rivilleen, muut napit sen alle */
-  .card-actions .btn-outline-success { flex: 1 0 100%; font-size: 0.85rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

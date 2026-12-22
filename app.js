@@ -672,7 +672,7 @@ function createEventRow(event) {
   } else {
     html += '<div class="row-actions">';
     if (event.registrationUrl) {
-      html += '<a href="' + event.registrationUrl + '" target="_blank" rel="noopener" class="row-btn-register">Ilmoittaudu</a>';
+      html += '<a href="' + event.registrationUrl + '" target="_blank" rel="noopener" class="row-btn-register row-btn-signup">Ilmoittaudu</a>';
     } else {
       html += '<a href="' + event.websiteUrl + '" target="_blank" rel="noopener" class="row-btn-register row-btn-info">Lisätiedot</a>';
     }
