@@ -1,6 +1,6 @@
-# Gravity Calendar - Suomen Gravity MTB Tapahtumat 2026
+# Gravity Calendar: Suomen gravity-kisat ja tapahtumat
 
-Selainpohjainen sovellus, joka kokoaa Suomen gravity-maastopyöräilytapahtumat yhteen paikkaan. Näyttää tapahtumat kolmesta eri sarjasta ja hakee reaaliaikaisen sääennusteen tapahtumapaikoille.
+Selainpohjainen sovellus, joka kokoaa Suomen gravity-maastopyöräilytapahtumat yhteen paikkaan. Etusivulla on kausi 2027, ja kausi 2026 löytyy osoitteesta `/2026/`. Sovellus hakee ajantasaisen sääennusteen tapahtumapaikoille.
 
 ## Sovelluksen linkki
 
@@ -10,7 +10,9 @@ Netlify: [gravitycalendar.netlify.app](https://gravitycalendar.netlify.app/)
 
 ## Ominaisuudet
 
-- **Tapahtumakalenteri** - Suomi DH Cup, Finnish Enduro Cup ja MTB Rally 2026 tapahtumat
+- **Kaudet** - kuluva kausi etusivulla, aiemmat omissa poluissaan
+- **Kauden rata** - kauden kisat yhdellä silmäyksellä, merkistä pääsee kisan korttiin
+- **Kalenterivienti** - yksittäinen kisa Google-kalenteriin tai .ics-tiedostona, koko kausi .ics-tiedostona
 - **Teemanvalitsin** - vaalea/tumma teema, valittavissa kaikilla laitteilla; valinta tallentuu selaimeen ja oletusarvona käytetään laitteen järjestelmäasetusta
 - **Suodattimet** - filtteröi sarjan, lajin, kuukauden ja tilan mukaan
 - **Lajittelu** - järjestä tapahtumat päivämäärän tai sarjan mukaan
@@ -40,7 +42,7 @@ Oikeassa yläkulmassa oleva painike vaihtaa sivun `<html>`-elementin `data-bs-th
 
 ## API-kutsut
 
-1. **events.json** - staattinen tapahtumatiedosto (`$.getJSON`)
+1. **data/events-VUOSI.json** - kauden staattinen tapahtumatiedosto (`$.getJSON`)
 2. **Open-Meteo Forecast API** - `https://api.open-meteo.com/v1/forecast` (live REST API)
 3. **Open-Meteo Archive API** - `https://archive-api.open-meteo.com/v1/archive` (historiallinen säädata)
 
@@ -58,19 +60,27 @@ Oikeassa yläkulmassa oleva painike vaihtaa sivun `<html>`-elementin `data-bs-th
 
 ```
 /
-  index.html      # Pääsivu (Bootstrap-komponentit, jQuery/Leaflet/AOS CDN)
+  index.html      # Kuluva kausi (Bootstrap-komponentit, jQuery/Leaflet/AOS CDN)
+  2026/index.html # Kauden 2026 arkisto
   style.css       # Tyylit (CSS-muuttujat molemmille teemoille + Bootstrap-ylikirjoitukset)
   app.js          # Sovelluslogiikka (jQuery AJAX, filtterit, sää, teemanvalitsin)
-  events.json     # Tapahtumatiedot
+  data/           # Tapahtumatiedot kausittain (events-2026.json, events-2027.json)
   README.md       # Tämä tiedosto
 ```
 
 ## Tapahtumadatan päivittäminen
 
-Tapahtumatiedot ovat `events.json`-tiedostossa. Päivittäminen:
+Tapahtumatiedot ovat `data`-kansiossa, yksi tiedosto kautta kohden. Päivittäminen:
 
-1. Muokkaa `events.json` GitHubissa
-2. Netlify deployaa muutoksen automaattisesti
+1. Muokkaa kauden tiedostoa, esim. `data/events-2027.json`, GitHubissa
+2. Netlify julkaisee muutoksen automaattisesti
+
+Kun ilmoittautuminen avautuu, lisää linkki kenttään `registrationUrl`. Valinnaiset kentät:
+
+- `championship`: `"confirmed"` (SM-kilpailu) tai `"planned"` (SM-status vahvistamatta)
+- `note`: lyhyt huomio kortille
+
+Sivu lukee kauden `<html data-season="2027">`-attribuutista. Kun kausi vaihtuu, kopioi `index.html` vuoden kansioon ja lisää kopioon `data-archive="true"` (mallina `2026/index.html`).
 
 ## Tekijä
 

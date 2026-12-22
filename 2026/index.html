@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fi" data-bs-theme="dark" data-season="2026" data-archive="true">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kausi 2026 | Gravity Calendar</title>
+  <meta name="description" content="Suomen gravity-kauden 2026 kisat, tapahtumat ja tulokset.">
+  <meta property="og:title" content="Kausi 2026 | Gravity Calendar">
+  <meta property="og:description" content="Suomen gravity-kauden 2026 kisat, tapahtumat ja tulokset.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gravitycalendar.netlify.app/2026/">
+  <link rel="canonical" href="https://gravitycalendar.netlify.app/2026/">
+  <!-- Asetetaan tallennettu/järjestelmän teema heti, ettei sivu välky väärällä teemalla -->
+  <script>
+    (function() {
+      var saved = localStorage.getItem('gc-theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-bs-theme', theme);
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d0f0e'/%3E%3Cpath d='M16 26L6 8h20z' fill='%237ec850'/%3E%3C/svg%3E">
+
+  <!-- Bootstrap 5 CSS (UI-kirjasto) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- Leaflet-kartta -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <!-- AOS (Animate On Scroll) -kirjasto -->
+  <link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
+  <!-- Oma tyylitiedosto -->
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <!-- ===== HEADER: logo, kausivalinta ja teemanvalitsin ===== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="logo-link" id="logo-link">
+        <span class="logo-icon" aria-hidden="true">▼</span>
+        <span class="logo-text">Gravity<span class="text-accent">Cal</span></span>
+      </a>
+      <nav class="season-nav" aria-label="Kausi">
+        <a href="/">2027</a>
+        <a href="/2026/" aria-current="page">2026</a>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="Vaalea teema" aria-label="Vaihda vaaleaan teemaan">
+        <i class="bi bi-sun-fill" id="theme-toggle-icon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== ARKISTON OTSIKKO ===== -->
+  <section class="season-hero season-hero-archive">
+    <h1>Kausi 2026</h1>
+    <p>Kausi on ajettu. Täältä löydät vuoden 2026 kisat, tapahtumat ja tulokset. <a href="/">Katso kauden 2027 kisat</a></p>
+  </section>
+
+  <!-- ===== MOBIILI SEGMENTOINTI (scrollaa pois näkyvistä) ===== -->
+  <div class="content-segment content-segment-mobile d-none d-md-none" id="content-segment-mobile">
+    <button class="segment-btn" data-segment="races">Kisat</button>
+    <button class="segment-btn" data-segment="events">Tapahtumat</button>
+    <button class="segment-btn active" data-segment="all">Kaikki</button>
+  </div>
+
+  <!-- ===== SUODATTIMET (sticky) ===== -->
+  <section class="filters-section" id="filters-section">
+    <!-- Mobiili-toggle — avaa/sulkee suodatinpalkin -->
+    <button class="filter-toggle d-md-none" id="filter-toggle" type="button" aria-expanded="false">
+      <span>Suodattimet <span class="filter-badge d-none" id="filter-badge"></span></span>
+      <span class="filter-toggle-icon" id="filter-toggle-icon"><i class="bi bi-chevron-down"></i></span>
+    </button>
+    <div class="filters-inner">
+
+      <!-- Näyttötila (desktop) -->
+      <div class="filter-group filter-group-segment d-none d-md-flex">
+        <span class="filter-label">Näytä</span>
+        <div class="content-segment content-segment-desktop" id="content-segment-desktop">
+          <button class="segment-btn" data-segment="races">Kisat</button>
+          <button class="segment-btn" data-segment="events">Tapahtumat</button>
+          <button class="segment-btn active" data-segment="all">Kaikki</button>
+        </div>
+      </div>
+
+      <!-- Sarja-suodatin -->
+      <div class="filter-group filter-group-series">
+        <span class="filter-label">Sarja</span>
+        <div class="multi-select" id="filter-series">
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki sarjat</button>
+          <div class="multi-select-menu"></div>
+        </div>
+      </div>
+
+      <!-- Laji-suodatin -->
+      <div class="filter-group filter-group-discipline">
+        <span class="filter-label">Laji</span>
+        <div class="multi-select" id="filter-discipline">
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki lajit</button>
+          <div class="multi-select-menu"></div>
+        </div>
+      </div>
+
+      <!-- Kuukausi-suodatin -->
+      <div class="filter-group filter-group-month">
+        <span class="filter-label">Kuukausi</span>
+        <div class="multi-select" id="filter-month">
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki kuukaudet</button>
+          <div class="multi-select-menu"></div>
+        </div>
+      </div>
+
+      <!-- Tila-suodatin -->
+      <div class="filter-group filter-group-status">
+        <span class="filter-label">Tila</span>
+        <div class="multi-select" id="filter-status">
+          <button class="multi-select-trigger" type="button" aria-expanded="false">Kaikki</button>
+          <div class="multi-select-menu"></div>
+        </div>
+      </div>
+
+      <!-- Haku + Tyhjennä -->
+      <div class="filter-tail">
+        <div class="filter-group filter-search">
+          <label for="filter-search">Haku</label>
+          <input type="text" id="filter-search" placeholder="Paikka tai nimi">
+        </div>
+        <button class="btn-reset-filters d-none" id="btn-reset-filters">Tyhjennä</button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===== TULOSTIEDOT JA NÄKYMÄTOGGLE ===== -->
+  <section class="results-info container-fluid">
+    <div class="d-flex align-items-center justify-content-between py-2" style="max-width:1052px;margin:0 auto;">
+      <p id="results-count" class="mb-0 results-count" aria-live="polite"></p>
+      <div class="d-flex align-items-center gap-2">
+        <select id="filter-sort" class="form-select form-select-sm sort-select" aria-label="Järjestys">
+          <option value="date-asc">Päivämäärä ↑</option>
+          <option value="date-desc">Päivämäärä ↓</option>
+          <option value="series">Sarja</option>
+        </select>
+        <div class="btn-group btn-group-sm" role="group">
+          <button class="btn btn-outline-secondary active" id="view-cards" title="Korttinäkymä" aria-label="Korttinäkymä"><i class="bi bi-grid-3x2-gap"></i></button>
+          <button class="btn btn-outline-secondary" id="view-list" title="Listanäkymä" aria-label="Listanäkymä"><i class="bi bi-list"></i></button>
+          <button class="btn btn-outline-secondary" id="view-map" title="Karttanäkymä" aria-label="Karttanäkymä"><i class="bi bi-globe-europe-africa"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== KARTTANÄKYMÄ ===== -->
+  <div class="map-container d-none" id="map-container">
+    <div id="events-map"></div>
+  </div>
+
+  <!-- ===== TAPAHTUMAKORTTIEN RUUDUKKO ===== -->
+  <main class="events-grid" id="events-grid">
+    <!-- Kortit lisätään jQueryllä -->
+  </main>
+
+  <!-- ===== LATAUSANIMAATIO ===== -->
+  <div class="text-center py-5" id="loading">
+    <div class="spinner-border text-success mb-3" role="status">
+      <span class="visually-hidden">Ladataan...</span>
+    </div>
+    <p class="text-muted">Ladataan tapahtumia...</p>
+  </div>
+
+  <!-- ===== TYHJÄ TILA ===== -->
+  <div class="empty-state text-center py-5 d-none" id="empty-state">
+    <p class="text-muted">Ei tapahtumia valituilla suodattimilla.</p>
+    <p><a href="#" id="empty-reset-link">Tyhjennä suodattimet</a></p>
+  </div>
+
+  <!-- ===== PALAUTEMODAALI (Bootstrap Modal) ===== -->
+  <div class="modal fade" id="feedback-modal" tabindex="-1" aria-labelledby="feedbackModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title" id="feedbackModalLabel">Palaute</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sulje"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small">Bugi, idea tai muu palaute: kaikki on tervetullutta.</p>
+          <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="feedback-form">
+            <input type="hidden" name="form-name" value="feedback">
+            <p class="d-none"><label>Älä täytä: <input name="bot-field"></label></p>
+            <div class="mb-3">
+              <label for="feedback-type" class="form-label small">Tyyppi *</label>
+              <select id="feedback-type" name="type" class="form-select" required>
+                <option value="">Valitse...</option>
+                <option value="bug">Bugi / virhe</option>
+                <option value="idea">Idea / toive</option>
+                <option value="muu">Muu</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="feedback-message" class="form-label small">Viesti *</label>
+              <textarea id="feedback-message" name="message" rows="4" class="form-control" required placeholder="Kerro tarkemmin..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label for="feedback-contact" class="form-label small">Yhteystieto (valinnainen)</label>
+              <input type="text" id="feedback-contact" name="contact" class="form-control" placeholder="esim. sähköposti tai puhelinnumero">
+            </div>
+            <button type="submit" class="btn btn-success w-100">Lähetä palaute</button>
+          </form>
+          <div class="text-center py-4 d-none" id="feedback-success">
+            <p class="display-5">✅</p>
+            <p>Kiitos palautteesta!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAKAISIN YLÖS -NAPPI ===== -->
+  <button class="btn-back-to-top d-none" id="btn-back-to-top" title="Takaisin ylös" aria-label="Takaisin ylös">
+    <i class="bi bi-chevron-up"></i>
+  </button>
+
+  <!-- ===== BOOTSTRAP TOAST -ILMOITUKSET ===== -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container">
+    <div class="toast align-items-center border-0" id="app-toast" role="alert" aria-live="polite" aria-atomic="true" data-bs-delay="3000">
+      <div class="d-flex">
+        <div class="toast-body" id="toast-body"></div>
+        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Sulje"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ALATUNNISTE ===== -->
+  <footer class="site-footer text-center py-4 border-top border-secondary">
+    <div class="d-flex gap-2 justify-content-center mb-3">
+      <button class="btn btn-outline-secondary btn-sm" id="btn-feedback"><i class="bi bi-chat-dots"></i> Palaute</button>
+    </div>
+    <p class="text-muted small mb-1">Gravity Calendar 2026 · Tekijä: Karla · <a href="https://www.linkedin.com/in/tengska/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://www.instagram.com/tengska/" target="_blank" rel="noopener">Instagram</a></p>
+    <p class="text-muted" style="font-size:0.7rem">Kartta: <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a></p>
+    <p class="text-muted" style="font-size:0.7rem">Tapahtumatiedot päivitetty 10.7.2026.</p>
+  </footer>
+
+  <!-- jQuery (ulkoinen kirjasto — korvaa perinteisen JavaScriptin) -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <!-- Bootstrap 5 JS (UI-kirjasto) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Leaflet-kartta -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- AOS (Animate On Scroll) -kirjasto -->
+  <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+  <!-- Oma sovellus (jQuery-pohjainen) -->
+  <script src="/app.js"></script>
+</body>
+</html>

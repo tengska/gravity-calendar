@@ -1,7 +1,7 @@
 /**
  * ============================================
  * GRAVITY CALENDAR — app.js
- * Suomen Gravity MTB Tapahtumat 2026
+ * Suomen gravity-tapahtumat kausittain
  *
  * Projekti 3: JS-sovellus ulkoisia kirjastoja käyttäen
  * - jQuery: DOM-käsittely, tapahtumakuuntelijat, AJAX
@@ -37,9 +37,17 @@ var mapMarkers = [];
 var filterExpandedByUser = false;
 var filterGuardTimer = null;
 
+// Kausi luetaan sivun <html data-season> -attribuutista.
+// Arkistosivulla (data-archive) kausi on jo ajettu.
+var season = document.documentElement.getAttribute('data-season');
+var isArchive = document.documentElement.hasAttribute('data-archive');
+// Tilasuodattimen oletus: 'upcoming' tai tyhjä (näytä kaikki)
+var defaultStatus = '';
+
 // Bootstrap-modaali-instanssit (alustetaan kun DOM valmis)
 var weatherBsModal = null;
 var suggestBsModal = null;
+var calendarBsModal = null;
 var feedbackBsModal = null;
 // Bootstrap Toast -instanssi ilmoituksille
 var appToast = null;
@@ -107,11 +115,11 @@ function toggleTheme() {
 // ============================================
 
 /**
- * Lataa tapahtumatiedot events.json-tiedostosta
+ * Lataa kauden tapahtumatiedot data-kansiosta
  * käyttäen jQueryn $.getJSON-metodia (AJAX-kutsu).
  */
 function loadEvents() {
-  $.getJSON('events.json')
+  $.getJSON('/data/events-' + season + '.json')
     .done(function(data) {
       // Päivitetään jokaisen tapahtuman tila (tuleva/mennyt)
       allEvents = $.map(data, function(event) {
@@ -120,11 +128,15 @@ function loadEvents() {
 
       // Järjestetään alkupäivämäärän mukaan
       allEvents.sort(function(a, b) {
-        return new Date(a.dateStart) - new Date(b.dateStart);
+        return parseDate(a.dateStart) - parseDate(b.dateStart);
       });
 
       // Piilotetaan latausanimaatio jQueryllä
       $('#loading').addClass('d-none');
+
+      // Rakennetaan suodattimet ja kauden yhteenveto datan pohjalta
+      buildFilterOptions();
+      renderSeasonHero();
 
       // Suodatetaan ja renderöidään tapahtumat
       applyFilters();
@@ -132,7 +144,7 @@ function loadEvents() {
     .fail(function(jqXHR, textStatus, errorThrown) {
       // Näytetään virheviesti jos lataus epäonnistuu
       console.error('Tapahtumien lataus epäonnistui:', textStatus, errorThrown);
-      $('#loading').html('<p class="text-danger">⚠️ Tapahtumien lataus epäonnistui. Yritä päivittää sivu.</p>');
+      $('#loading').html('<p class="text-danger">Tapahtumien lataus epäonnistui. Yritä päivittää sivu.</p>');
     });
 }
 
@@ -179,9 +191,9 @@ function fetchWeather(lat, lon, dateStart, dateEnd) {
  */
 function fetchHistoricalWeather(lat, lon, dateStart, dateEnd) {
   // Lasketaan viime vuoden päivämäärät
-  var startYear = new Date(dateStart).getFullYear();
+  var startYear = parseDate(dateStart).getFullYear();
   var lastYearStart = dateStart.replace(startYear, startYear - 1);
-  var lastYearEnd = dateEnd.replace(new Date(dateEnd).getFullYear(), startYear - 1);
+  var lastYearEnd = dateEnd.replace(parseDate(dateEnd).getFullYear(), startYear - 1);
 
   var cacheKey = 'hist-' + lat + ',' + lon + ',' + lastYearStart + ',' + lastYearEnd;
   if (weatherCache[cacheKey]) {
@@ -247,13 +259,68 @@ function weatherCodeToInfo(code) {
 // ============================================
 
 /**
+ * Luo suodattimien vaihtoehdot kauden tapahtumista. Suodatin, jossa olisi
+ * alle kaksi vaihtoehtoa, piilotetaan, koska sillä ei voi rajata mitään.
+ */
+function buildFilterOptions() {
+  var months = ['Tammi','Helmi','Maalis','Huhti','Touko','Kesä','Heinä','Elo','Syys','Loka','Marras','Joulu'];
+  var fields = {
+    series: { get: function(e) { return e.series; }, order: ['Suomi DH Cup', 'Finnish Enduro Cup', 'MTB Rally', 'Muu', 'Tapahtumat/Muut'],
+      labels: { 'Tapahtumat/Muut': 'Muut tapahtumat' }, short: { 'Suomi DH Cup': 'DH Cup', 'Finnish Enduro Cup': 'FEC', 'Tapahtumat/Muut': 'Muut' } },
+    discipline: { get: function(e) { return e.discipline; }, order: ['Downhill', 'Enduro', 'Other'], labels: { Other: 'Muu' }, short: {} },
+    month: { get: function(e) { return String(parseDate(e.dateStart).getMonth() + 1); }, order: [], labels: {}, short: {} },
+    status: { get: function(e) { return e.status; }, order: ['upcoming', 'past', 'cancelled'],
+      labels: { upcoming: 'Tulevat', past: 'Menneet', cancelled: 'Perutut' }, short: {} }
+  };
+  $.each(months, function(i, name) {
+    fields.month.order.push(String(i + 1));
+    fields.month.labels[i + 1] = name + 'kuu';
+    fields.month.short[i + 1] = name;
+  });
+
+  $.each(fields, function(key, field) {
+    var present = $.map(allEvents, field.get);
+    var values = $.grep(field.order, function(v) { return $.inArray(v, present) !== -1; });
+    var $menu = $('#filter-' + key + ' .multi-select-menu').empty();
+    $.each(values, function(i, v) {
+      var label = field.labels[v] || v;
+      $('<button type="button" class="multi-select-option" role="checkbox" aria-checked="false">')
+        .attr('data-value', v).attr('data-short', field.short[v] || label).text(label).appendTo($menu);
+    });
+    $('.filter-group-' + key).toggleClass('is-unused', values.length < 2);
+  });
+
+  // Kisat/Tapahtumat-valinta tarvitaan vain, jos kaudella on molempia
+  var races = $.grep(allEvents, function(e) { return e.competition !== false; }).length;
+  $('html').toggleClass('no-segments', races === 0 || races === allEvents.length);
+
+  // Kesken kauden näytetään oletuksena tulevat, muuten koko kausi
+  var hasUpcoming = $.grep(allEvents, function(e) { return e.status === 'upcoming'; }).length > 0;
+  defaultStatus = hasUpcoming ? 'upcoming' : '';
+  applyDefaultStatus();
+}
+
+/** Merkitsee vaihtoehdon valituksi tai poistaa valinnan. */
+function setChecked($option, checked) {
+  $option.toggleClass('checked', checked).attr('aria-checked', String(checked));
+}
+
+/** Palauttaa tilasuodattimen oletusvalintaan. */
+function applyDefaultStatus() {
+  $('#filter-status .multi-select-option').each(function() {
+    setChecked($(this), $(this).attr('data-value') === defaultStatus);
+  });
+  updateTriggerText('filter-status');
+}
+
+/**
  * Palauttaa taulukon valituista arvoista monivalintakomponentista.
  * Käyttää jQueryn valitsimia ja .map()-metodia.
  */
 function getSelectedValues(containerId) {
   return $('#' + containerId + ' .multi-select-option.checked')
     .map(function() {
-      return $(this).data('value');
+      return $(this).attr('data-value');
     })
     .get(); // .get() muuntaa jQuery-objektin tavalliseksi taulukoksi
 }
@@ -319,7 +386,7 @@ function applyFilters() {
     if (discipline.length > 0 && $.inArray(event.discipline, discipline) === -1) return false;
     // Kuukausisuodatin
     if (month.length > 0) {
-      var eventMonth = String(new Date(event.dateStart).getMonth() + 1);
+      var eventMonth = String(parseDate(event.dateStart).getMonth() + 1);
       if ($.inArray(eventMonth, month) === -1) return false;
     }
     // Tilasuodatin
@@ -337,13 +404,13 @@ function applyFilters() {
 
   // Järjestetään valitun vaihtoehdon mukaan
   if (sortBy === 'date-desc') {
-    filteredEvents.sort(function(a, b) { return new Date(b.dateStart) - new Date(a.dateStart); });
+    filteredEvents.sort(function(a, b) { return parseDate(b.dateStart) - parseDate(a.dateStart); });
   } else if (sortBy === 'series') {
     filteredEvents.sort(function(a, b) {
-      return a.series.localeCompare(b.series) || new Date(a.dateStart) - new Date(b.dateStart);
+      return a.series.localeCompare(b.series) || parseDate(a.dateStart) - parseDate(b.dateStart);
     });
   } else {
-    filteredEvents.sort(function(a, b) { return new Date(a.dateStart) - new Date(b.dateStart); });
+    filteredEvents.sort(function(a, b) { return parseDate(a.dateStart) - parseDate(b.dateStart); });
   }
 
   // Lasketaan aktiivisten suodattimien määrä
@@ -352,7 +419,7 @@ function applyFilters() {
   if (series.length > 0)     activeCount++;
   if (discipline.length > 0) activeCount++;
   if (month.length > 0)      activeCount++;
-  if (status.length > 0)     activeCount++;
+  if (status.join() !== defaultStatus) activeCount++;
   if (sortBy !== 'date-asc') activeCount++;
   if (search !== '')         activeCount++;
 
@@ -384,7 +451,7 @@ function updateEventStatus(event) {
 
   var today = new Date();
   today.setHours(0, 0, 0, 0);
-  var endDate = new Date(updated.dateEnd);
+  var endDate = parseDate(updated.dateEnd);
   endDate.setHours(23, 59, 59, 999);
 
   // Asetetaan tila päivämäärän perusteella
@@ -412,7 +479,7 @@ function renderEvents(events) {
     $grid.addClass('d-none');
     $('#map-container').removeClass('d-none');
     $('#empty-state').addClass('d-none');
-    $('#results-count').text(events.length + ' tapahtumaa');
+    $('#results-count').text(formatCount(events));
     renderMap(events);
     return;
   }
@@ -429,7 +496,7 @@ function renderEvents(events) {
   }
 
   // Päivitetään tulosmääräteksti
-  $('#results-count').text(events.length + ' tapahtumaa');
+  $('#results-count').text(formatCount(events));
 
   // Näytetään tyhjä tila jos ei tuloksia
   if (events.length === 0) {
@@ -442,8 +509,8 @@ function renderEvents(events) {
   var lastMonth = null;
   $.each(events, function(index, event) {
     // Kuukausierottaja — ryhmittelee tapahtumat kuukausittain
-    var eventMonth = new Date(event.dateStart).getMonth();
-    var eventYear = new Date(event.dateStart).getFullYear();
+    var eventMonth = parseDate(event.dateStart).getMonth();
+    var eventYear = parseDate(event.dateStart).getFullYear();
     var monthKey = eventYear + '-' + eventMonth;
     if (monthKey !== lastMonth) {
       lastMonth = monthKey;
@@ -482,9 +549,9 @@ function renderEvents(events) {
 function createEventCard(event) {
   // Luodaan korttielementti jQueryn $() -syntaksilla
   // AOS-attribuutit lisäävät scroll-animaation (Animate On Scroll -kirjasto)
-  var $card = $('<div>').addClass('event-card').attr('data-aos', 'fade-up');
+  var $card = $('<div>').addClass('event-card').attr({ id: 'event-' + event.id, tabindex: -1 }).attr('data-aos', 'fade-up');
   if (event.status === 'cancelled') $card.addClass('cancelled');
-  if (event.status === 'past') $card.addClass('past');
+  if (event.status === 'past' && !isArchive) $card.addClass('past');
 
   // Määritetään sarjan väriluokka
   var seriesClass = getSeriesClass(event.series);
@@ -494,7 +561,7 @@ function createEventCard(event) {
   // Rakennetaan kortin HTML-sisältö
   var html = '';
   // Sarjatunnus (Bootstrap Badge -tyylinen)
-  html += '<span class="badge card-series ' + seriesClass + '">' + event.seriesShort + '</span>';
+  html += '<div class="card-tags"><span class="badge card-series ' + seriesClass + '">' + event.seriesShort + '</span>' + eventNotes(event) + '</div>';
   html += '<h3 class="card-name">' + event.name + '</h3>';
   html += '<p class="card-location">'
     + event.location
@@ -508,12 +575,14 @@ function createEventCard(event) {
   var dateMuted = event.status !== 'upcoming';
   html += '<p class="card-date' + (dateMuted ? ' date-muted' : '') + '"><i class="bi bi-calendar3"></i> ' + dateDisplay + '</p>';
   if (countdown) {
-    html += '<p class="card-countdown">' + countdown + '</p>';
+    var noRegistration = event.competition !== false && !event.registrationUrl;
+    html += '<p class="card-countdown">' + countdown + (noRegistration ? ' · Ilmoittautuminen ei ole vielä auki' : '') + '</p>';
   }
+  if (event.note) html += '<p class="card-note">' + event.note + '</p>';
 
   // Painikkeet — käytetään Bootstrapin btn-luokkia
-  var hasWeather = event.status === 'upcoming' && isWithinForecastRange(event.dateStart);
-  var hasClimate = event.status === 'upcoming' && !isWithinForecastRange(event.dateStart);
+  var hasWeather = event.status === 'upcoming' && isWithinForecastRange(event);
+  var hasClimate = event.status === 'upcoming' && !isWithinForecastRange(event);
 
   html += '<div class="card-actions">';
   if (event.registrationUrl && event.status === 'upcoming') {
@@ -529,7 +598,8 @@ function createEventCard(event) {
     html += '<span class="btn btn-outline-danger btn-sm disabled">Peruttu</span>';
   }
   if (event.status === 'upcoming') {
-    html += '<a href="https://www.google.com/maps?q=' + event.lat + ',' + event.lon + '" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" title="Näytä kartalla"><i class="bi bi-geo-alt"></i></a>';
+    html += '<a href="https://www.google.com/maps?q=' + event.lat + ',' + event.lon + '" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm btn-icon" title="Näytä kartalla" aria-label="Näytä kartalla"><i class="bi bi-geo-alt"></i></a>';
+    html += '<button type="button" class="btn btn-outline-secondary btn-sm btn-icon btn-calendar" title="Lisää kalenteriin" aria-label="Lisää kalenteriin"><i class="bi bi-calendar-plus"></i></button>';
   }
   if (hasWeather) {
     html += '<button class="btn btn-outline-secondary btn-sm btn-weather" data-event-id="' + event.id + '"><i class="bi bi-cloud-sun"></i> Sää</button>';
@@ -546,6 +616,7 @@ function createEventCard(event) {
 
   // Lisätään tapahtumakuuntelijat jQueryn .on()-metodilla
   $card.find('.btn-weather').on('click', function() { showWeatherModal(event); });
+  $card.find('.btn-calendar').on('click', function() { showCalendarModal(event); });
   $card.find('.btn-climate').on('click', function() { showClimateModal(event); });
 
   // Lisätään lähiajan tapahtumat sääjonoon
@@ -561,9 +632,9 @@ function createEventCard(event) {
  */
 function createEventRow(event) {
   // AOS fade-up animaatio listariveille
-  var $row = $('<div>').addClass('event-row').attr('data-aos', 'fade-up');
+  var $row = $('<div>').addClass('event-row').attr({ id: 'event-' + event.id, tabindex: -1 }).attr('data-aos', 'fade-up');
   if (event.status === 'cancelled') $row.addClass('cancelled');
-  if (event.status === 'past') $row.addClass('past');
+  if (event.status === 'past' && !isArchive) $row.addClass('past');
 
   var seriesClass = getSeriesClass(event.series);
   var dateDisplay = formatDateRange(event.dateStart, event.dateEnd);
@@ -576,15 +647,15 @@ function createEventRow(event) {
   html += '<span class="row-series badge card-series ' + seriesClass + '">' + event.seriesShort + '</span>';
   // Tapahtumatiedot
   html += '<div class="row-info">';
-  html += '<span class="row-name">' + event.name + '</span>';
+  html += '<span class="row-name">' + event.name + '</span>' + (event.championship === 'planned' ? eventNotes(event) : '');
   html += '<span class="row-location">' + event.location;
   if (event.city) html += ' · ' + event.city;
   html += '</span>';
   html += '</div>';
 
   // Toimintopainikkeet
-  var hasWeather = event.status === 'upcoming' && isWithinForecastRange(event.dateStart);
-  var hasClimate = event.status === 'upcoming' && !isWithinForecastRange(event.dateStart);
+  var hasWeather = event.status === 'upcoming' && isWithinForecastRange(event);
+  var hasClimate = event.status === 'upcoming' && !isWithinForecastRange(event);
 
   if (event.status === 'past' || event.status === 'cancelled') {
     html += '<div class="row-actions row-actions-wide">';
@@ -603,13 +674,14 @@ function createEventRow(event) {
     if (event.registrationUrl) {
       html += '<a href="' + event.registrationUrl + '" target="_blank" rel="noopener" class="row-btn-register">Ilmoittaudu</a>';
     } else {
-      html += '<span class="row-action-empty"></span>';
+      html += '<a href="' + event.websiteUrl + '" target="_blank" rel="noopener" class="row-btn-register row-btn-info">Lisätiedot</a>';
     }
-    html += '<a href="https://www.google.com/maps?q=' + event.lat + ',' + event.lon + '" target="_blank" rel="noopener" class="btn-map" title="Näytä kartalla"><i class="bi bi-geo-alt"></i></a>';
+    html += '<a href="https://www.google.com/maps?q=' + event.lat + ',' + event.lon + '" target="_blank" rel="noopener" class="btn-map" title="Näytä kartalla" aria-label="Näytä kartalla"><i class="bi bi-geo-alt"></i></a>';
+    html += '<button type="button" class="btn-calendar" title="Lisää kalenteriin" aria-label="Lisää kalenteriin"><i class="bi bi-calendar-plus"></i></button>';
     if (hasWeather) {
-      html += '<button class="btn-weather" title="Näytä sääennuste"><i class="bi bi-cloud-sun"></i></button>';
+      html += '<button class="btn-weather" title="Näytä sääennuste" aria-label="Näytä sääennuste"><i class="bi bi-cloud-sun"></i></button>';
     } else if (hasClimate) {
-      html += '<button class="btn-climate" title="Viime vuoden sää"><i class="bi bi-thermometer-half"></i></button>';
+      html += '<button class="btn-climate" title="Viime vuoden sää" aria-label="Viime vuoden sää"><i class="bi bi-thermometer-half"></i></button>';
     } else {
       html += '<span class="row-action-empty"></span>';
     }
@@ -620,6 +692,7 @@ function createEventRow(event) {
 
   // jQuery-kuuntelijat napeille
   $row.find('.btn-weather').on('click', function() { showWeatherModal(event); });
+  $row.find('.btn-calendar').on('click', function() { showCalendarModal(event); });
   $row.find('.btn-climate').on('click', function() { showClimateModal(event); });
 
   return $row;
@@ -649,7 +722,7 @@ function showWeatherModal(event) {
   fetchWeather(event.lat, event.lon, event.dateStart, event.dateEnd)
     .done(function(data) { renderWeatherModal(data, event); })
     .fail(function() {
-      $('#weather-body').html('<p class="text-danger">⚠️ Säätietojen haku epäonnistui. Ennuste on saatavilla vain seuraavalle 16 päivälle.</p>');
+      $('#weather-body').html('<p class="text-danger">Säätietojen haku epäonnistui. Ennuste on saatavilla vain seuraavalle 16 päivälle.</p>');
     });
 }
 
@@ -659,7 +732,7 @@ function showWeatherModal(event) {
 function renderWeatherModal(data, event) {
   var html = '';
   html += '<div class="weather-modal-header mb-3">';
-  html += '<h5><i class="bi bi-cloud-sun"></i> Sääennuste — ' + event.location + '</h5>';
+  html += '<h5><i class="bi bi-cloud-sun"></i> Sääennuste: ' + event.location + '</h5>';
   html += '<p class="text-muted small">' + event.name + '</p>';
   html += '</div>';
 
@@ -676,7 +749,7 @@ function renderWeatherModal(data, event) {
       html += '<span class="weather-day-date">' + formatShortDate(date) + '</span>';
       html += '<span class="weather-day-icon">' + weatherInfo.emoji + '</span>';
       html += '<span class="weather-day-temps"><span class="fw-bold">' + maxTemp + '°</span> / <span class="text-muted">' + minTemp + '°</span></span>';
-      html += '<span class="weather-day-info">' + weatherInfo.text + ' · 💧 ' + precipProb + '% · 💨 ' + wind + ' km/h</span>';
+      html += '<span class="weather-day-info">' + weatherInfo.text + ' · 💧 ' + precipProb + ' % · 💨 ' + wind + ' km/h</span>';
       html += '</div>';
     });
   } else {
@@ -700,11 +773,11 @@ function showClimateModal(event) {
   );
   weatherBsModal.show();
 
-  var lastYear = new Date(event.dateStart).getFullYear() - 1;
+  var lastYear = parseDate(event.dateStart).getFullYear() - 1;
   fetchHistoricalWeather(event.lat, event.lon, event.dateStart, event.dateEnd)
     .done(function(data) { renderClimateModal(data, event, lastYear); })
     .fail(function() {
-      $('#weather-body').html('<p class="text-danger">⚠️ Historiallisten säätietojen haku epäonnistui.</p>');
+      $('#weather-body').html('<p class="text-danger">Historiallisten säätietojen haku epäonnistui.</p>');
     });
 }
 
@@ -715,7 +788,7 @@ function renderClimateModal(data, event, lastYear) {
   var currentYear = lastYear + 1;
   var html = '';
   html += '<div class="weather-modal-header mb-3">';
-  html += '<h5><i class="bi bi-thermometer-half"></i> Sää viime vuonna — ' + event.location + '</h5>';
+  html += '<h5><i class="bi bi-thermometer-half"></i> Sää viime vuonna: ' + event.location + '</h5>';
   html += '<p class="text-muted small">' + event.name + '</p>';
   html += '</div>';
 
@@ -732,14 +805,14 @@ function renderClimateModal(data, event, lastYear) {
       html += '<span class="weather-day-date">' + formatShortDate(displayDate) + '</span>';
       html += '<span class="weather-day-icon">' + weatherInfo.emoji + '</span>';
       html += '<span class="weather-day-temps"><span class="fw-bold">' + maxTemp + '°</span> / <span class="text-muted">' + minTemp + '°</span></span>';
-      html += '<span class="weather-day-info">' + weatherInfo.text + ' · 💧 ' + precip + 'mm · 💨 ' + wind + ' km/h</span>';
+      html += '<span class="weather-day-info">' + weatherInfo.text + ' · 💧 ' + precip + ' mm · 💨 ' + wind + ' km/h</span>';
       html += '</div>';
     });
   } else {
     html += '<p class="text-muted">Historiallisia tietoja ei saatavilla.</p>';
   }
 
-  html += '<p class="weather-notice text-muted fst-italic mt-3" style="font-size:0.7rem">Sää ' + lastYear + ' samoille päiville — ei ennuste. Historiallinen tieto antaa viitteen tyypillisestä säästä.</p>';
+  html += '<p class="weather-notice text-muted fst-italic mt-3" style="font-size:0.7rem">Sää ' + lastYear + ' samoina päivinä. Tämä ei ole ennuste, mutta kertoo, millaista säätä ajankohtana voi olla.</p>';
   $('#weather-body').html(html);
 }
 
@@ -758,8 +831,8 @@ function loadWeatherMini(event) {
         // Asetetaan pikakuvauksen sisältö ja näytetään jQuery fadeIn -animaatiolla
         $miniEl.html(
           '<span class="weather-day-icon">' + weatherInfo.emoji + '</span>'
-          + '<span class="weather-temp">' + maxTemp + '°C</span>'
-          + '<span class="weather-desc">' + weatherInfo.text + ' · 💧 ' + precip + '%</span>'
+          + '<span class="weather-temp">' + maxTemp + ' °C</span>'
+          + '<span class="weather-desc">' + weatherInfo.text + ' · 💧 ' + precip + ' %</span>'
         ).hide().removeClass('d-none').fadeIn(400);
 
       }
@@ -777,8 +850,201 @@ function processWeatherQueue(index) {
 
 
 // ============================================
+// 7b. KAUDEN YHTEENVETO JA KALENTERIVIENTI
+// ============================================
+
+/**
+ * Näyttää seuraavan kisan ja piirtää kauden kisat alamäkiratana.
+ * Radan merkistä pääsee kisan korttiin.
+ */
+function renderSeasonHero() {
+  var $course = $('#course');
+  if ($course.length === 0) return;
+
+  var races = $.grep(allEvents, function(e) { return e.competition !== false && e.status !== 'cancelled'; });
+  var next = $.grep(races, function(e) { return e.status === 'upcoming'; })[0];
+
+  if (next) {
+    var started = daysUntil(next.dateStart) <= 0;
+    $('#next-event').empty()
+      .append($('<span class="next-label">').text(started ? 'Käynnissä nyt' : 'Seuraava kisa'))
+      .append($('<strong>').text(next.name))
+      .append($('<span>').text(next.location + ', ' + formatDateRange(next.dateStart, next.dateEnd)))
+      .append(started ? '' : $('<span class="next-days">').text(getCountdown(next.dateStart, next.status)));
+  } else {
+    $('#next-event').text('Kausi ' + season + ' on ajettu.');
+    $('#btn-season-ics').addClass('d-none');
+  }
+
+  if (races.length === 0) { $('#course-scroll, .course-legend').addClass('d-none'); return; }
+
+  // Rata laskee vasemmalta oikealle, pieni vuorottelu tekee siitä maaston
+  var points = $.map(races, function(e, i) {
+    var t = races.length > 1 ? i / (races.length - 1) : 0;
+    return { x: (i + 0.25) / races.length * 100, y: 36 + t * 46 + (i % 2 ? -3 : 3) };
+  });
+  var line = 'M0 30 ' + $.map(points, function(p) { return 'L' + p.x.toFixed(2) + ' ' + p.y.toFixed(2); }).join(' ') + ' L100 90';
+  $course.css('--slots', races.length).html(
+    '<svg class="course-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
+    + '<path class="course-ground" d="' + line + ' L100 100 L0 100 Z"/><path class="course-track" d="' + line + '"/></svg>'
+  );
+  $.each(races, function(i, e) {
+    $('<a class="course-stop">')
+      .attr('href', '#event-' + e.id)
+      .addClass(getSeriesClass(e.series))
+      .toggleClass('is-sm', e.championship === 'confirmed')
+      .toggleClass('is-past', e.status === 'past')
+      .toggleClass('is-next', e === next)
+      .css({ left: points[i].x + '%', top: points[i].y + '%' })
+      .append($('<span class="stop-date">').text(formatDateRange(e.dateStart, e.dateEnd).replace(/\d{4}$/, '')))
+      .append($('<span class="stop-name">').text(e.location.replace(/ Bike ?park$/i, '')))
+      .append($('<span class="visually-hidden">').text(', ' + e.name))
+      .on('click', function(ev) { ev.preventDefault(); goToEvent(e); })
+      .appendTo($course);
+  });
+
+  // Kapealla näytöllä vieritetään rata seuraavan kisan kohdalle
+  var $next = $course.find('.is-next');
+  if ($next.length) $('#course-scroll').scrollLeft($next[0].offsetLeft - 24);
+}
+
+/** Vierittää kisan korttiin. Nollaa suodattimet, jos ne piilottavat kortin. */
+function goToEvent(event) {
+  if (currentView === 'map') { currentView = 'cards'; setActiveView(); renderEvents(filteredEvents); }
+  if (!document.getElementById('event-' + event.id)) {
+    resetFilters();
+    if (event.status !== defaultStatus) {
+      setChecked($('#filter-status .multi-select-option'), false);
+      updateTriggerText('filter-status');
+      applyFilters();
+    }
+  }
+  var el = document.getElementById('event-' + event.id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+  el.focus({ preventScroll: true });
+  $(el).addClass('highlight');
+  setTimeout(function() { $(el).removeClass('highlight'); }, 2200);
+}
+
+/** Muuntaa päivän kalenterimuotoon VVVVKKPP. addDays siirtää päivää. */
+function toCalendarDate(dateStr, addDays) {
+  var d = parseDate(dateStr);
+  d.setDate(d.getDate() + (addDays || 0));
+  return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+}
+
+function eventPlace(event) {
+  return event.location + (event.city ? ', ' + event.city : '');
+}
+
+/** Google-kalenterin lisäyslinkki. Koko päivän tapahtuman loppupäivä ei sisälly väliin. */
+function googleCalendarUrl(event) {
+  return 'https://calendar.google.com/calendar/render?' + $.param({
+    action: 'TEMPLATE',
+    text: event.name,
+    dates: toCalendarDate(event.dateStart) + '/' + toCalendarDate(event.dateEnd, 1),
+    location: eventPlace(event),
+    details: event.websiteUrl || ''
+  });
+}
+
+/** Lataa tapahtumat iCalendar-tiedostona. */
+function downloadIcs(events, filename) {
+  function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\n/g, '\\n'); }
+  // Standardi sallii rivillä enintään 75 tavua, pidemmät rivit taitetaan
+  function fold(line) {
+    var out = '', bytes = 0;
+    $.each(Array.from(line), function(i, ch) {
+      var size = new Blob([ch]).size;
+      if (bytes + size > 73) { out += '\r\n '; bytes = 1; }
+      out += ch; bytes += size;
+    });
+    return out;
+  }
+  var stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gravity Calendar//FI', 'CALSCALE:GREGORIAN'];
+  $.each(events, function(i, e) {
+    lines.push('BEGIN:VEVENT', 'UID:' + e.id + '@gravitycalendar', 'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + toCalendarDate(e.dateStart), 'DTEND;VALUE=DATE:' + toCalendarDate(e.dateEnd, 1),
+      'SUMMARY:' + esc(e.name), 'LOCATION:' + esc(eventPlace(e)));
+    if (e.websiteUrl) lines.push('URL:' + e.websiteUrl);
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+
+  var url = URL.createObjectURL(new Blob([$.map(lines, fold).join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
+  var $a = $('<a>').attr({ href: url, download: filename }).appendTo('body');
+  $a[0].click();
+  $a.remove();
+  setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
+}
+
+/** Avaa kalenterivalinnan yhdelle tapahtumalle. */
+function showCalendarModal(event) {
+  $('#calendar-event').empty()
+    .append($('<strong>').text(event.name)).append('<br>')
+    .append(document.createTextNode(eventPlace(event) + ', ' + formatDateRange(event.dateStart, event.dateEnd)));
+  $('#calendar-google').attr('href', googleCalendarUrl(event));
+  $('#calendar-ics').off('click').on('click', function() { downloadIcs([event], event.id + '.ics'); });
+  calendarBsModal.show();
+}
+
+
+// ============================================
 // 8. APUFUNKTIOT
 // ============================================
+
+// Käyttäjä on pyytänyt laitteeltaan vähemmän liikettä
+var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Lukee päivän (VVVV-KK-PP) paikallisena aikana. new Date() tulkitsisi sen
+ * UTC-ajaksi, jolloin päivä voisi vaihtua Suomen ulkopuolella.
+ */
+function parseDate(dateStr) {
+  var p = dateStr.split('-');
+  return new Date(p[0], p[1] - 1, p[2]);
+}
+
+/** Päiviä tästä päivästä annettuun päivään. */
+function daysUntil(dateStr) {
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((parseDate(dateStr) - today) / (1000 * 60 * 60 * 24));
+}
+
+/** Tulosmäärä, esim. "8 kisaa" tai "1 tapahtuma". */
+function formatCount(events) {
+  var onlyRaces = events.length > 0 && $.grep(events, function(e) { return e.competition === false; }).length === 0;
+  if (events.length === 1) return onlyRaces ? '1 kisa' : '1 tapahtuma';
+  return events.length + (onlyRaces ? ' kisaa' : ' tapahtumaa');
+}
+
+/** Sulkee avoimet suodatinvalikot. */
+function closeMenus() {
+  $('.multi-select.open').removeClass('open').find('.multi-select-trigger').attr('aria-expanded', 'false');
+}
+
+/** Merkitsee nykyisen näkymän painikkeen aktiiviseksi. */
+function setActiveView() {
+  $.each(['cards', 'list', 'map'], function(i, v) {
+    $('#view-' + v).toggleClass('active', v === currentView).attr('aria-pressed', String(v === currentView));
+  });
+}
+
+/** Luo Bootstrap-modaalin, jos se on sivulla (arkistossa on vain osa). */
+function makeModal(id) {
+  var el = document.getElementById(id);
+  return el ? new bootstrap.Modal(el) : null;
+}
+
+/** SM-tieto ja muut huomiot kortille. */
+function eventNotes(event) {
+  var html = '';
+  if (event.championship === 'planned') html += '<span class="tag tag-planned">SM-status vahvistamatta</span>';
+  return html;
+}
 
 /**
  * Palauttaa sarjan CSS-luokan nimen.
@@ -795,8 +1061,8 @@ function getSeriesClass(series) {
  * Muotoilee päivämäärävälin suomalaiseen muotoon (pp.kk.–pp.kk.vvvv).
  */
 function formatDateRange(start, end) {
-  var s = new Date(start);
-  var e = new Date(end);
+  var s = parseDate(start);
+  var e = parseDate(end);
   var sDay = s.getDate();
   var eDay = e.getDate();
   var sMonth = s.getMonth() + 1;
@@ -811,7 +1077,7 @@ function formatDateRange(start, end) {
  * Muotoilee lyhyen päivämäärän (viikonpäivä + pvm).
  */
 function formatShortDate(dateStr) {
-  var d = new Date(dateStr);
+  var d = parseDate(dateStr);
   var days = ['Su', 'Ma', 'Ti', 'Ke', 'To', 'Pe', 'La'];
   return days[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
 }
@@ -821,34 +1087,26 @@ function formatShortDate(dateStr) {
  */
 function getCountdown(dateStart, status) {
   if (status === 'past' || status === 'cancelled') return null;
-  var today = new Date();
-  today.setHours(0, 0, 0, 0);
-  var start = new Date(dateStart);
-  start.setHours(0, 0, 0, 0);
-  var diffDays = Math.ceil((start - today) / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return '🔴 Tänään!';
+  var diffDays = daysUntil(dateStart);
+  if (diffDays === 0) return 'Tänään!';
   if (diffDays === 1) return 'Huomenna!';
   if (diffDays < 0) return null;
   return diffDays + ' päivän päästä';
 }
 
 /**
- * Tarkistaa onko päivämäärä sääennusteen (16 pv) sisällä.
+ * Onko koko tapahtuma sääennusteen (16 vrk) sisällä? Käynnissä oleva
+ * tapahtuma lasketaan mukaan.
  */
-function isWithinForecastRange(dateStr) {
-  var today = new Date();
-  var target = new Date(dateStr);
-  var diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
-  return diffDays >= 0 && diffDays <= 16;
+function isWithinForecastRange(event) {
+  return daysUntil(event.dateEnd) >= 0 && daysUntil(event.dateEnd) <= 15;
 }
 
 /**
- * Tarkistaa onko päivämäärä tietyn päivämäärän sisällä.
+ * Tarkistaa, alkaako tapahtuma annetun päivämäärän sisällä.
  */
 function isWithinDays(dateStr, days) {
-  var today = new Date();
-  var target = new Date(dateStr);
-  var diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  var diffDays = daysUntil(dateStr);
   return diffDays >= 0 && diffDays <= days;
 }
 
@@ -856,7 +1114,7 @@ function isWithinDays(dateStr, days) {
  * Muotoilee kuukauden ja vuoden suomeksi.
  */
 function formatMonthYear(dateStr) {
-  var d = new Date(dateStr);
+  var d = parseDate(dateStr);
   var months = ['Tammikuu','Helmikuu','Maaliskuu','Huhtikuu','Toukokuu','Kesäkuu',
                 'Heinäkuu','Elokuu','Syyskuu','Lokakuu','Marraskuu','Joulukuu'];
   return months[d.getMonth()] + ' ' + d.getFullYear();
@@ -872,11 +1130,12 @@ function formatMonthYear(dateStr) {
  */
 function resetFilters() {
   // Poistetaan kaikki valinnat jQueryllä
-  $('.multi-select-option.checked').removeClass('checked');
+  setChecked($('.multi-select-option.checked'), false);
   // Palautetaan oletustekstit
   $.each(multiSelectDefaults, function(id) {
     updateTriggerText(id);
   });
+  applyDefaultStatus();
   // Palautetaan järjestys ja haku
   $('#filter-sort').val('date-asc');
   $('#filter-search').val('');
@@ -900,9 +1159,9 @@ function setSegment(value) {
   if (value === 'events') {
     $section.addClass('segment-events');
     // Tyhjennetään sarja- ja lajisuodattimet tapahtumille
-    $('#filter-series .multi-select-option.checked').removeClass('checked');
+    setChecked($('#filter-series .multi-select-option.checked'), false);
     updateTriggerText('filter-series');
-    $('#filter-discipline .multi-select-option.checked').removeClass('checked');
+    setChecked($('#filter-discipline .multi-select-option.checked'), false);
     updateTriggerText('filter-discipline');
   } else if (value === 'races') {
     $section.addClass('segment-races');
@@ -921,6 +1180,7 @@ function getSeriesColor(series) {
   if (series === 'Suomi DH Cup') return '#7ec850';
   if (series === 'Finnish Enduro Cup') return '#c8693a';
   if (series === 'Tapahtumat/Muut') return '#9b6fc0';
+  if (series === 'Muu') return '#64c8b4';
   return '#4d8fa8';
 }
 
@@ -982,7 +1242,7 @@ function renderMap(events) {
       var aUp = a.status === 'upcoming' ? 0 : 1;
       var bUp = b.status === 'upcoming' ? 0 : 1;
       if (aUp !== bUp) return aUp - bUp;
-      return new Date(a.dateStart) - new Date(b.dateStart);
+      return parseDate(a.dateStart) - parseDate(b.dateStart);
     });
     var seen = {};
     var uniqueColors = [];
@@ -1060,9 +1320,10 @@ $(document).ready(function() {
   $('#theme-toggle').on('click', toggleTheme);
 
   // Alustetaan Bootstrap-modaalit
-  weatherBsModal  = new bootstrap.Modal($('#weather-modal')[0]);
-  suggestBsModal  = new bootstrap.Modal($('#suggest-modal')[0]);
-  feedbackBsModal = new bootstrap.Modal($('#feedback-modal')[0]);
+  weatherBsModal  = makeModal('weather-modal');
+  suggestBsModal  = makeModal('suggest-modal');
+  feedbackBsModal = makeModal('feedback-modal');
+  calendarBsModal = makeModal('calendar-modal');
 
   // Piilotetaan kaikki tooltipit kun modaali avautuu (estää mobiili-tooltip-jäämisen)
   $('.modal').on('show.bs.modal', function() {
@@ -1087,6 +1348,8 @@ $(document).ready(function() {
     once: true,          // animoidaan vain kerran
     offset: 60           // etäisyys näkymän reunasta ennen animaatiota
   });
+
+  if (reducedMotion) $.fx.off = true;
 
   // --- Hover-hehkuefekti korteille (jQuery mousemove) ---
   // Seuraa hiiren sijaintia ja luo valohehkun kortin pinnalle
@@ -1120,23 +1383,29 @@ $(document).ready(function() {
     $container.find('.multi-select-trigger').on('click', function(e) {
       e.stopPropagation();
       var isOpen = $container.hasClass('open');
-      // Suljetaan kaikki muut valikot
-      $('.multi-select.open').removeClass('open');
-      if (!isOpen) $container.addClass('open');
+      closeMenus();
+      if (!isOpen) {
+        $container.addClass('open');
+        $(this).attr('aria-expanded', 'true');
+      }
     });
 
-    // Vaihtoehdon klikkaus — valinta/poisto
-    $container.find('.multi-select-option').on('click', function(e) {
+    // Vaihtoehdot luodaan vasta datan latauduttua, joten kuuntelija delegoidaan
+    $container.on('click', '.multi-select-option', function(e) {
       e.stopPropagation(); // pidetään valikko auki
-      $(this).toggleClass('checked');
+      setChecked($(this), !$(this).hasClass('checked'));
       updateTriggerText(id);
       applyFilters();
     });
   });
 
   // Suljetaan valikot klikatessa muualle (jQuery-dokumenttikuuntelija)
-  $(document).on('click', function() {
-    $('.multi-select.open').removeClass('open');
+  $(document).on('click', closeMenus);
+  $(document).on('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    var $trigger = $('.multi-select.open .multi-select-trigger');
+    closeMenus();
+    $trigger.trigger('focus');
   });
 
   // --- Järjestysvalinta ---
@@ -1163,12 +1432,12 @@ $(document).ready(function() {
 
   // --- Logo = koti (tyhjennä suodattimet, oletusnäkymä, scroll ylös) ---
   $('#logo-link').on('click', function(e) {
+    if (isArchive) return; // arkistosta logo vie etusivulle
     e.preventDefault();
     resetFilters();
     if (currentView !== 'cards') {
       currentView = 'cards';
-      $('#view-cards').addClass('active');
-      $('#view-list, #view-map').removeClass('active');
+      setActiveView();
       renderEvents(filteredEvents);
     }
     // Varmistetaan että suodatinpalkki näkyy (jQuery slideUp voi piilottaa sen)
@@ -1180,31 +1449,15 @@ $(document).ready(function() {
     $('html, body').animate({ scrollTop: 0 }, 400);
   });
 
-  // --- Näkymätoggle: Kortit ---
-  $('#view-cards').on('click', function() {
-    if (currentView === 'cards') return;
-    currentView = 'cards';
-    $(this).addClass('active');
-    $('#view-list, #view-map').removeClass('active');
-    renderEvents(filteredEvents);
-  });
-
-  // --- Näkymätoggle: Lista ---
-  $('#view-list').on('click', function() {
-    if (currentView === 'list') return;
-    currentView = 'list';
-    $(this).addClass('active');
-    $('#view-cards, #view-map').removeClass('active');
-    renderEvents(filteredEvents);
-  });
-
-  // --- Näkymätoggle: Kartta ---
-  $('#view-map').on('click', function() {
-    if (currentView === 'map') return;
-    currentView = 'map';
-    $(this).addClass('active');
-    $('#view-cards, #view-list').removeClass('active');
-    renderEvents(filteredEvents);
+  // --- Näkymän vaihto: kortit, lista tai kartta ---
+  setActiveView();
+  $.each(['cards', 'list', 'map'], function(i, view) {
+    $('#view-' + view).on('click', function() {
+      if (currentView === view) return;
+      currentView = view;
+      setActiveView();
+      renderEvents(filteredEvents);
+    });
   });
 
   // --- Mobiili: suodattimien toggle (jQuery slideToggle -animaatio) ---
@@ -1228,6 +1481,7 @@ $(document).ready(function() {
       filterExpandedByUser = false;
       clearTimeout(filterGuardTimer);
     }
+    $(this).attr('aria-expanded', String(willExpand));
     // Vaihdetaan ikonin suunta jQueryllä
     $('#filter-toggle-icon').html(willExpand ? '<i class="bi bi-chevron-up"></i>' : '<i class="bi bi-chevron-down"></i>');
   });
@@ -1255,7 +1509,7 @@ $(document).ready(function() {
   });
 
   // --- Ehdota tapahtumaa -nappi (avaa Bootstrap-modaalin) ---
-  $('#btn-suggest-event').on('click', function() {
+  $('[data-open-suggest]').on('click', function() {
     // Nollataan lomake jQueryllä
     $('#suggest-form')[0].reset();
     $('#suggest-form').removeClass('d-none');
@@ -1333,9 +1587,12 @@ $(document).ready(function() {
     $('html, body').animate({ scrollTop: 0 }, 500);
   });
 
-  // --- Esivalitaan "Tulevat"-tila oletuksena ---
-  $('#filter-status .multi-select-option[data-value="upcoming"]').addClass('checked');
-  updateTriggerText('filter-status');
+  // --- Kauden tulevat kisat kalenteritiedostona ---
+  $('#btn-season-ics').on('click', function() {
+    var races = $.grep(allEvents, function(e) { return e.status === 'upcoming' && e.competition !== false; });
+    downloadIcs(races, 'gravity-kisat-' + season + '.ics');
+    showToast('Kalenteritiedosto ladattu. Avaa se, niin kisat siirtyvät kalenteriisi.');
+  });
 
   // --- Ladataan tapahtumat AJAX-kutsulla ---
   loadEvents();
